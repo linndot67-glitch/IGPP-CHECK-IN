@@ -114,7 +114,16 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
         <div class="tile"><div class="l">Companies</div><div class="v"><span class="num" id="n-co" data-v="0">0</span></div></div>
       </div>
       <div class="card"><div class="l" style="font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px">By category</div><div id="cats"></div></div>
-      <div class="acts"><button class="btn p" data-exp="reg">Export registered CSV</button><button class="btn" id="copyLink">Copy share link</button></div>
+      <div class="card">
+        <h2>Export</h2>
+        <div class="m" style="margin-bottom:10px">Choose what to download. Each CSV has company, name, email, job title, category and check-in details.</div>
+        <div style="display:grid;gap:8px">
+          <button class="btn p" data-exp="att">Attendees <span class="m" id="x-att"></span></button>
+          <button class="btn p" data-exp="reg">All registered <span class="m" id="x-reg"></span></button>
+          <button class="btn p" data-exp="spon">Sponsors &amp; exhibitors <span class="m" id="x-spon"></span></button>
+        </div>
+        <button class="btn" id="copyLink" style="width:100%;margin-top:10px">Copy share link</button>
+      </div>
       <div>
         <div class="card">
           <h2>1. Upload your attendee list</h2>
@@ -349,6 +358,7 @@ function render(){
   else if(q){ list=pool.filter(r=>(r.n+" "+r.c).toLowerCase().includes(q)); $("#atitle").textContent=list.length+" match"+(list.length===1?"":"es"); }
   else { list=[]; $("#atitle").textContent=total?"Type a name above to check someone in":""; }
   $("#alist").innerHTML=cap(list,r=>rowHTML(r,true))||(total?(am==="in"?'<p class="hint">'+(q?"No matches.":"Nobody checked in yet.")+"</p>":q?'<p class="hint">No matches.</p>':""):"");
+  $("#x-att").textContent="(checked in: "+got+")"; $("#x-reg").textContent="("+total+")"; $("#x-spon").textContent="("+R.filter(r=>catOf(r)==="Sponsor/Exhibitor").length+")";
   /* Registered */
   const cos=new Set(R.map(r=>r.c.trim().toLowerCase()).filter(Boolean)).size;
   setNum($("#n-reg"),total); setNum($("#n-in"),got); setNum($("#n-out"),total-got); setNum($("#n-co"),cos);
