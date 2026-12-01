@@ -265,7 +265,7 @@ function buildR(){
     .sort((a,b)=>a.o-b.o||a.n.localeCompare(b.n));
 }
 const inn=r=>CHECKS[r.id];
-function note(cls,html){ const e=$("#msg"); e.className="card "+cls; e.hidden=false; e.innerHTML=html; }
+function note(cls,html){ const e=$("#msg"); e.className="card "+cls; e.hidden=false; e.innerHTML=html; try{ e.scrollIntoView({behavior:"smooth",block:"center"}); }catch(x){} }
 
 /* ---------- actions ---------- */
 async function checkIn(id){ try{ await store.set("checkins",id,{t:new Date().toISOString(),how:"manual"}); }catch(e){ status("save failed \u2013 try again"); } }
