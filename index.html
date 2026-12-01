@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Event Check-in</title>
+<style>
+:root{--bg:#f6f5f2;--fg:#1b1d22;--mut:#6a6f7a;--card:#fff;--line:#e2e0da;--acc:#2f5bea;--ok:#13804a;--okbg:#dff5e8;--bad:#b3261e;--badbg:#fde4e1;--warn:#9a5b00;--warnbg:#fff0d1}
+@media (prefers-color-scheme:dark){:root{--bg:#131519;--fg:#eceef2;--mut:#9aa0ab;--card:#1c1f25;--line:#2c3038;--acc:#7d9bff;--ok:#5fd394;--okbg:#12301f;--bad:#ff8a80;--badbg:#3a1714;--warn:#f0b24b;--warnbg:#33260c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom,0)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0)) 16px 8px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:17px;margin:0;font-weight:700}
+h1 small{font-weight:600;color:var(--mut);font-size:14px;margin-left:6px}
+#sync{font-size:12px;color:var(--mut);white-space:nowrap}
+nav{display:flex;gap:6px;margin-top:10px}
+nav button{flex:1;padding:9px 0;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-weight:600}
+nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+main{padding:14px 16px 48px;max-width:680px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card.ok{background:var(--okbg);border-color:var(--ok)}.card.bad{background:var(--badbg);border-color:var(--bad)}.card.warn{background:var(--warnbg);border-color:var(--warn)}
+.card h2{font-size:17px;margin:0 0 4px}
+.m{color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+.btn{display:inline-block;padding:11px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-weight:600;text-align:center;cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.sm{padding:8px 12px;font-size:14px}.btn.d{color:var(--bad);border-color:var(--bad)}
+input[type=search],input[type=text],select{width:100%;padding:12px 14px;font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:8px}
+.row .i{flex:1;min-width:0}.row .n{font-weight:600;overflow-wrap:anywhere}
+.tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:var(--line);color:var(--mut)}.tag.ok{background:var(--okbg);color:var(--ok)}
+.chips{display:flex;gap:6px;margin:10px 0 2px;flex-wrap:wrap}
+.chips button{padding:6px 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:13px}
+.chips button.on{background:var(--fg);color:var(--bg)}
+.hint{color:var(--mut);font-size:14px;margin:10px 2px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .l{font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.tile .v{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.15}.tile .v small{font-size:13px;color:var(--mut);font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.cat{margin:10px 0}.cat .l{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+.pop{animation:pop .6s ease}@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.05)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}.bar i{transition:none}}
+.gh{display:flex;justify-content:space-between;font-weight:700;margin:16px 2px 0}
+details{margin:12px 0}summary{cursor:pointer;font-weight:600;padding:8px 0}
+.f{display:grid;gap:8px;margin-top:8px}.f .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+[hidden]{display:none!important}
+</style></head><body>
+
+<!--
+=====================================================================
+ SETUP (do once, takes ~10 minutes) — see the steps Claude gave you.
+ Paste your Firebase web-app config between the quotes below.
+ Leave databaseURL empty and the app still works, but only on one
+ device (no shared real-time list).
+=====================================================================
+-->
+<header>
+  <div class="top"><h1>Event Check-in<small id="tot"></small></h1><span id="sync">connecting…</span></div>
+  <nav id="nav" hidden>
+    <button data-t="att" class="on">Attendees</button>
+    <button data-t="reg">Registered</button>
+    <button data-t="spon">Sponsors</button>
+  </nav>
+</header>
+
+<main>
+  <div id="banner" class="card warn" hidden><h2>Not connected to a shared database</h2><div class="m">This copy works on this device only. Add your Firebase details at the top of the script in index.html to share one live list.</div></div>
+
+  <div id="gate" class="card" hidden>
+    <h2>Start an event</h2>
+    <div class="m" style="margin-bottom:12px">Each event gets its own private link. Anyone you send the link to can see and update the list in real time.</div>
+    <button class="btn p" id="newEv" style="width:100%">Create a new event</button>
+    <button class="btn" id="lastEv" style="width:100%;margin-top:8px" hidden>Continue my last event</button>
+  </div>
+
+  <div id="app" hidden>
+    <div id="msg" class="card" hidden></div>
+
+    <!-- Attendees -->
+    <section id="p-att">
+      <div class="card" id="setup" hidden>
+        <h2>Upload the attendee list</h2>
+        <div class="m" style="margin-bottom:10px">CSV with a name column (attendee_name, or First name + Last name). Company, job title and category/ticket type are optional.</div>
+        <label class="k" style="margin-bottom:10px"><input type="checkbox" class="keepE"> Keep email addresses (off by default)</label>
+        <label class="btn p" style="display:block">Choose CSV file<input type="file" class="upl" accept=".csv,text/csv" hidden></label>
+      </div>
+      <input type="search" id="qa" placeholder="Search name or company to check in" autocomplete="off">
+      <div class="chips" id="catchips"></div>
+      <div id="atitle" class="hint"></div>
+      <div id="alist"></div>
+      <div class="acts"><button class="btn" data-exp="att">Export attendees CSV</button></div>
+    </section>
+
+    <!-- Registered -->
+    <section id="p-reg" hidden>
+      <div class="tiles">
+        <div class="tile"><div class="l">Total registered</div><div class="v"><span class="num" id="n-reg" data-v="0">0</span></div></div>
+        <div class="tile"><div class="l">Checked in</div><div class="v"><span class="num" id="n-in" data-v="0">0</span> <small id="pct"></small></div></div>
+        <div class="tile"><div class="l">Not yet arrived</div><div class="v"><span class="num" id="n-out" data-v="0">0</span></div></div>
+        <div class="tile"><div class="l">Companies</div><div class="v"><span class="num" id="n-co" data-v="0">0</span></div></div>
+      </div>
+      <div class="card"><div class="l" style="font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px">By category</div><div id="cats"></div></div>
+      <div class="acts"><button class="btn p" data-exp="reg">Export registered CSV</button><button class="btn" id="copyLink">Copy share link</button></div>
+      <input type="search" id="qr" placeholder="Filter the registered list" autocomplete="off" style="margin-top:6px">
+      <div id="rlist"></div>
+      <details><summary>Manage list</summary>
+        <div class="card">
+          <h2>Upload more attendees</h2>
+          <div class="m" style="margin-bottom:8px">Adds anyone not already on the list. It never removes people or check-ins.</div>
+          <label class="k" style="margin-bottom:10px"><input type="checkbox" class="keepE"> Keep email addresses</label>
+          <label class="btn" style="display:block">Choose CSV file<input type="file" class="upl" accept=".csv,text/csv" hidden></label>
+        </div>
+        <div class="card">
+          <h2>Add one person</h2>
+          <form id="addf" class="f" autocomplete="off">
+            <input type="text" id="an" placeholder="Full name" required maxlength="120">
+            <div class="two"><input type="text" id="ac" placeholder="Company" maxlength="160"><input type="text" id="at" placeholder="Job title" maxlength="160"></div>
+            <select id="ag"><option value="Delegate">Delegate</option><option value="Sponsor/Exhibitor">Sponsor / Exhibitor</option><option value="Speaker">Speaker</option></select>
+            <div class="acts" style="margin:0"><button class="btn p" type="submit" data-in="0">Add</button><button class="btn" type="submit" data-in="1">Add &amp; check in</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Delete this event's data</h2>
+          <div class="m" style="margin-bottom:8px">Erases the list and all check-ins for everyone using this link. Export first.</div>
+          <button class="btn d" id="wipe">Delete all event data</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- Sponsors -->
+    <section id="p-spon" hidden>
+      <div class="tiles">
+        <div class="tile"><div class="l">Total sponsors</div><div class="v"><span class="num" id="s-reg" data-v="0">0</span></div></div>
+        <div class="tile"><div class="l">Checked in</div><div class="v"><span class="num" id="s-in" data-v="0">0</span> <small id="s-of"></small></div></div>
+      </div>
+      <div class="acts"><button class="btn p" data-exp="spon">Export sponsors CSV</button></div>
+      <div id="slist"></div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+/* ---------- 1. PASTE YOUR FIREBASE CONFIG HERE ---------- */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  databaseURL: "",      // e.g. https://your-project-default-rtdb.europe-west1.firebasedatabase.app
+  projectId: "",
+  appId: ""
+};
+/* -------------------------------------------------------- */
+
+const FB_VER = "10.12.2";
+const CATS = [["Delegate","Delegates"],["Sponsor/Exhibitor","Sponsors / Exhibitors"],["Speaker","Speakers"]];
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hm = iso => { try{ return new Date(iso).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}) }catch(e){ return "" } };
+const ft = iso => { try{ return new Date(iso).toLocaleString("en-GB",{dateStyle:"short",timeStyle:"short"}) }catch(e){ return iso } };
+function hash(s){ let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36); }
+
+/* ---------- stores: same interface for shared (Firebase) and this-device ---------- */
+function localStore(code){
+  const key="checkin_local_"+code, subs=[];
+  const load=()=>{ try{ return JSON.parse(localStorage.getItem(key)||"{}") }catch(e){ return {} } };
+  const save=d=>localStorage.setItem(key,JSON.stringify(d));
+  const notify=()=>{ const d=load(); subs.forEach(s=>s.cb(d[s.path]||{})); };
+  addEventListener("storage",e=>{ if(e.key===key) notify(); });
+  return {
+    shared:false,
+    sub(path,cb){ subs.push({path,cb}); cb(load()[path]||{}); },
+    onConn(cb){ cb(true); },
+    async set(path,id,val){ const d=load(); (d[path]=d[path]||{})[id]=val; save(d); notify(); },
+    async merge(path,obj){ const d=load(); d[path]=Object.assign(d[path]||{},obj); save(d); notify(); },
+    async remove(path,id){ const d=load(); if(d[path]) delete d[path][id]; save(d); notify(); },
+    async wipe(){ localStorage.removeItem(key); notify(); }
+  };
+}
+async function firebaseStore(code){
+  const base="https://www.gstatic.com/firebasejs/"+FB_VER+"/";
+  const {initializeApp}=await import(base+"firebase-app.js");
+  const {getDatabase,ref,onValue,set,update,remove}=await import(base+"firebase-database.js");
+  const db=getDatabase(initializeApp(FIREBASE_CONFIG)), root="events/"+code+"/";
+  return {
+    shared:true,
+    sub(path,cb,err){ onValue(ref(db,root+path),s=>cb(s.val()||{}),e=>err&&err(e)); },
+    onConn(cb){ onValue(ref(db,".info/connected"),s=>cb(!!s.val())); },
+    set:(path,id,val)=>set(ref(db,root+path+"/"+id),val),
+    merge:(path,obj)=>update(ref(db,root+path),obj),
+    remove:(path,id)=>remove(ref(db,root+path+"/"+id)),
+    wipe:()=>remove(ref(db,"events/"+code))
+  };
+}
+
+/* ---------- CSV in ---------- */
+function parseCSV(t){
+  t=t.replace(/^\uFEFF/,""); const rows=[]; let row=[],f="",q=false;
+  const end=()=>{ row.push(f); f=""; if(row.some(x=>x.trim())) rows.push(row); row=[]; };
+  for(let i=0;i<t.length;i++){ const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
+    else if(c==='"') q=true; else if(c===","){ row.push(f); f=""; }
+    else if(c==="\n"||c==="\r"){ if(c==="\r"&&t[i+1]==="\n") i++; end(); } else f+=c; }
+  if(f!==""||row.length) end(); return rows;
+}
+function buildPeople(rows,keepE){
+  const hd=rows[0].map(h=>h.trim().toLowerCase().replace(/[\s_-]+/g," ")), ix=names=>hd.findIndex(h=>names.includes(h));
+  const iN=ix(["attendee name","name","full name","delegate","delegate name"]), iF=ix(["first name","firstname","first"]), iL=ix(["last name","lastname","surname","last"]),
+    iC=ix(["company","organisation","organization","org"]), iT=ix(["attendee job title","job title","title","role","position"]),
+    iE=ix(["attendee email","email","email address"]), iG=ix(["category","type","ticket type","attendee type"]);
+  if(iN<0&&iF<0) throw new Error("I couldn\u2019t find a name column. Use a header like attendee_name, or First name and Last name.");
+  const junk=v=>/^['"\-\u2013\u2014.,\s]*$/.test(v)||/^tbc$/i.test(v)?"":v;
+  const seen={}, out=[]; let dups=0, blank=0;
+  rows.slice(1).forEach(r=>{ const g=i=>i<0?"":(r[i]||"").trim();
+    const n=(iN>=0?g(iN):g(iF)+" "+g(iL)).replace(/\s+/g," ").trim();
+    if(!n){ if(r.some(x=>x.trim())) blank++; return; }
+    const c=g(iC), k=(n+"|"+c).toLowerCase(); if(seen[k]){ dups++; return; } seen[k]=1;
+    const cat=g(iG).toLowerCase();
+    out.push({id:"r"+hash(k), n:n.slice(0,120), c:c.slice(0,160), t:junk(g(iT)).slice(0,160), e:keepE?g(iE).slice(0,160):"",
+      g:/sponsor|exhib/.test(cat)?"Sponsor/Exhibitor":/speak/.test(cat)?"Speaker":"Delegate"});
+  });
+  out.dups=dups; out.blank=blank; return out;
+}
+
+/* ---------- CSV out ---------- */
+const cell=v=>{ v=String(v==null?"":v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return '"'+v.replace(/"/g,'""')+'"'; };
+async function saveCSV(name,rows){
+  const text="\uFEFF"+rows.map(r=>r.map(cell).join(",")).join("\r\n");
+  const blob=new Blob([text],{type:"text/csv"}), file=new File([blob],name,{type:"text/csv"});
+  try{ if(navigator.maxTouchPoints>1&&navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); return; } }
+  catch(e){ if(e&&e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+/* ---------- state ---------- */
+let store=null, code="", ROSTER={}, CHECKS={}, R=[], tab="att", cf="all";
+const catOf=r=>(CATS.find(c=>c[0]===r.g)||CATS[0])[0];
+function buildR(){
+  R=Object.entries(ROSTER).filter(([,v])=>v&&typeof v==="object"&&v.n).map(([id,v])=>({id,n:String(v.n),c:String(v.c||""),t:String(v.t||""),e:String(v.e||""),g:String(v.g||"Delegate"),o:+v.o||0}))
+    .sort((a,b)=>a.o-b.o||a.n.localeCompare(b.n));
+}
+const inn=r=>CHECKS[r.id];
+function note(cls,html){ const e=$("#msg"); e.className="card "+cls; e.hidden=false; e.innerHTML=html; }
+
+/* ---------- actions ---------- */
+async function checkIn(id){ try{ await store.set("checkins",id,{t:new Date().toISOString(),how:"manual"}); }catch(e){ status("save failed \u2013 try again"); } }
+async function undo(id){ try{ await store.remove("checkins",id); }catch(e){ status("save failed \u2013 try again"); } }
+async function loadFile(file,keepE){
+  try{
+    const rows=parseCSV(await file.text()); if(!rows.length) throw new Error("That file looks empty.");
+    const ppl=buildPeople(rows,keepE); if(!ppl.length) throw new Error("No people found in that file.");
+    const have=new Set(R.map(r=>r.id)), fresh=ppl.filter(p=>!have.has(p.id));
+    let o=R.reduce((m,r)=>Math.max(m,r.o),-1)+1; const obj={};
+    fresh.forEach(p=>{ obj[p.id]={n:p.n,c:p.c,t:p.t,e:p.e,g:p.g,o:o++}; });
+    if(fresh.length) await store.merge("roster",obj);
+    note("ok","<h2>"+ppl.length+" people in that file</h2><div class='m'>"+fresh.length+" added"+(ppl.length-fresh.length?", "+(ppl.length-fresh.length)+" already on the list":"")+". "+
+      (ppl.dups?ppl.dups+" duplicate row(s) merged. ":"")+(ppl.blank?ppl.blank+" row(s) had no attendee name and were skipped (usually unnamed tickets in group bookings). ":"")+"Existing check-ins were kept.</div>");
+  }catch(e){ note("bad","<h2>Couldn\u2019t load that file</h2><div class='m'>"+esc(e.message||e)+"</div>"); }
+}
+async function addPerson(checkInToo){
+  const n=$("#an").value.replace(/\s+/g," ").trim(); if(!n) return;
+  const c=$("#ac").value.trim(), id="r"+hash((n+"|"+c).toLowerCase());
+  if(ROSTER[id]){ note("warn","<h2>Already on the list</h2><div class='m'>"+esc(n)+" is already registered.</div>"); return; }
+  const o=R.reduce((m,r)=>Math.max(m,r.o),-1)+1;
+  await store.set("roster",id,{n,c,t:$("#at").value.trim(),e:"",g:$("#ag").value,o});
+  if(checkInToo) await store.set("checkins",id,{t:new Date().toISOString(),how:"added"});
+  $("#addf").reset(); note("ok","<h2>"+esc(n)+" added</h2><div class='m'>"+(checkInToo?"Added and checked in.":"Added to the list.")+"</div>");
+}
+function exportRows(kind){
+  let list=R;
+  if(kind==="att") list=R.filter(inn).sort((a,b)=>CHECKS[a.id].t.localeCompare(CHECKS[b.id].t));
+  if(kind==="spon") list=R.filter(r=>catOf(r)==="Sponsor/Exhibitor");
+  const rows=[["company","attendee_name","attendee_email","attendee_job_title","category","checked_in","checked_in_at","check_in_method"]];
+  list.forEach(r=>{ const c=CHECKS[r.id]; rows.push([r.c,r.n,r.e,r.t,catOf(r),c?"Yes":"No",c?ft(c.t):"",c?(c.how||""):""]); });
+  return rows;
+}
+
+/* ---------- rendering ---------- */
+function setNum(el,to){
+  const from=+el.dataset.v||0; el.dataset.v=to;
+  if(from===to||matchMedia("(prefers-reduced-motion:reduce)").matches){ el.textContent=to; return; }
+  const t0=performance.now(), f=t=>{ const p=Math.min(1,(t-t0)/700); el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(f); };
+  requestAnimationFrame(f); const tile=el.closest(".tile"); if(tile&&to>from){ tile.classList.remove("pop"); void tile.offsetWidth; tile.classList.add("pop"); }
+}
+function rowHTML(r,act){
+  const c=CHECKS[r.id], cg=catOf(r), sub=[r.t,r.c].filter(Boolean).join(" \u00b7 ");
+  return '<div class="row"><div class="i"><div class="n">'+esc(r.n)+(cg!=="Delegate"?' <span class="tag">'+esc(cg)+"</span>":"")+(!act&&c?' <span class="tag ok">In</span>':"")+
+    '</div><div class="m">'+esc(sub)+(c&&act?"<br>In at "+hm(c.t):"")+"</div></div>"+
+    (act?(c?'<button class="btn sm" data-u="'+r.id+'">Undo</button>':'<button class="btn p sm" data-k="'+r.id+'">Check in</button>'):"")+"</div>";
+}
+const CAP=200;
+function cap(list,render){ return list.slice(0,CAP).map(render).join("")+(list.length>CAP?'<p class="hint">Showing the first '+CAP+" of "+list.length+". Search to narrow down.</p>":""); }
+function render(){
+  if(!store) return;
+  const total=R.length, got=R.filter(inn).length;
+  $("#tot").textContent=total?got+" / "+total:"";
+  $("#setup").hidden=total>0;
+  /* Attendees */
+  const keys=["all"].concat(CATS.filter(c=>R.some(r=>catOf(r)===c[0])).map(c=>c[0]));
+  if(!keys.includes(cf)) cf="all";
+  $("#catchips").innerHTML=keys.length>2?keys.map(k=>'<button data-g="'+k+'"'+(k===cf?' class="on"':"")+">"+(k==="all"?"All":esc((CATS.find(c=>c[0]===k)||[])[1]))+"</button>").join(""):"";
+  const q=$("#qa").value.trim().toLowerCase(), pool=R.filter(r=>cf==="all"||catOf(r)===cf);
+  let list;
+  if(q){ list=pool.filter(r=>(r.n+" "+r.c).toLowerCase().includes(q)); $("#atitle").textContent=list.length+" match"+(list.length===1?"":"es"); }
+  else { list=pool.filter(inn).sort((a,b)=>CHECKS[b.id].t.localeCompare(CHECKS[a.id].t)); $("#atitle").textContent=total?"Checked in ("+list.length+") \u2013 type a name above to check someone in":""; }
+  $("#alist").innerHTML=cap(list,r=>rowHTML(r,true))||(total?'<p class="hint">'+(q?"No matches.":"Nobody checked in yet.")+"</p>":"");
+  /* Registered */
+  const cos=new Set(R.map(r=>r.c.trim().toLowerCase()).filter(Boolean)).size;
+  setNum($("#n-reg"),total); setNum($("#n-in"),got); setNum($("#n-out"),total-got); setNum($("#n-co"),cos);
+  $("#pct").textContent=total?Math.round(100*got/total)+"%":"";
+  const present=CATS.filter(c=>R.some(r=>catOf(r)===c[0])), box=$("#cats"), key=present.map(c=>c[0]).join("|");
+  if(box.dataset.k!==key){ box.dataset.k=key;
+    box.innerHTML=present.map(c=>'<div class="cat" data-c="'+c[0]+'"><div class="l"><span>'+esc(c[1])+'</span><span><b class="num" data-v="0">0</b> / <span class="tot"></span></span></div><div class="bar"><i></i></div></div>').join("")||'<p class="hint">No list yet.</p>'; }
+  present.forEach(c=>{ const el=box.querySelector('[data-c="'+c[0]+'"]'), all=R.filter(r=>catOf(r)===c[0]), n=all.filter(inn).length;
+    setNum(el.querySelector(".num"),n); el.querySelector(".tot").textContent=all.length; el.querySelector(".bar i").style.width=(100*n/all.length)+"%"; });
+  const rq=$("#qr").value.trim().toLowerCase();
+  $("#rlist").innerHTML=cap(R.filter(r=>!rq||(r.n+" "+r.c).toLowerCase().includes(rq)),r=>rowHTML(r,false));
+  /* Sponsors */
+  const sp=R.filter(r=>catOf(r)==="Sponsor/Exhibitor"), spIn=sp.filter(inn).length;
+  setNum($("#s-reg"),sp.length); setNum($("#s-in"),spIn); $("#s-of").textContent=sp.length?"of "+sp.length:"";
+  const by={}; sp.forEach(r=>{ const k=r.c||"(no company)"; (by[k]=by[k]||[]).push(r); });
+  $("#slist").innerHTML=Object.keys(by).sort((a,b)=>a.localeCompare(b)).map(k=>'<div class="gh"><span>'+esc(k)+"</span><span>"+by[k].filter(inn).length+" / "+by[k].length+"</span></div>"+by[k].map(r=>rowHTML(r,false)).join("")).join("")||'<p class="hint">No sponsors on the list yet. Sponsors come from a category or ticket type containing \u201csponsor\u201d or \u201cexhibitor\u201d.</p>';
+}
+function status(t){ $("#sync").textContent=t; }
+function showTab(t){ tab=t; $$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===t)); ["att","reg","spon"].forEach(k=>$("#p-"+k).hidden=k!==t); }
+
+/* ---------- events ---------- */
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.t) return showTab(b.dataset.t);
+  if(b.dataset.k) return checkIn(b.dataset.k);
+  if(b.dataset.u) return undo(b.dataset.u);
+  if(b.dataset.g){ cf=b.dataset.g; return render(); }
+  if(b.dataset.exp){ const nm={att:"attendees",reg:"registered",spon:"sponsors"}[b.dataset.exp]; return saveCSV(nm+"-"+new Date().toISOString().slice(0,10)+".csv",exportRows(b.dataset.exp)); }
+  if(b.id==="copyLink"){ try{ await navigator.clipboard.writeText(location.href); b.textContent="Copied"; }catch(err){ prompt("Copy this link:",location.href); } setTimeout(()=>b.textContent="Copy share link",1800); }
+  if(b.id==="wipe"){ if(prompt("This erases the list and all check-ins for everyone. Type DELETE to confirm.")==="DELETE"){ await store.wipe(); note("ok","<h2>Event data deleted</h2><div class='m'>The list and check-ins have been erased.</div>"); } }
+  if(b.id==="newEv"){ const a=new Uint8Array(18); crypto.getRandomValues(a); location.hash="e="+Array.from(a,x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join(""); location.reload(); }
+  if(b.id==="lastEv"){ try{ location.hash="e="+localStorage.getItem("checkin_last"); location.reload(); }catch(err){} }
+});
+$$(".upl").forEach(i=>i.addEventListener("change",e=>{ const f=e.target.files[0]; const keep=e.target.closest(".card").querySelector(".keepE").checked; e.target.value=""; if(f) loadFile(f,keep); }));
+$("#qa").addEventListener("input",render); $("#qr").addEventListener("input",render);
+$("#addf").addEventListener("submit",e=>{ e.preventDefault(); addPerson(e.submitter&&e.submitter.dataset.in==="1"); });
+
+/* ---------- start ---------- */
+(async()=>{
+  const m=location.hash.match(/e=([a-z0-9]{16,64})/i); code=m?m[1]:"";
+  if(!code){ $("#gate").hidden=false; $("#sync").textContent=""; try{ if(localStorage.getItem("checkin_last")) $("#lastEv").hidden=false; }catch(e){} return; }
+  try{ localStorage.setItem("checkin_last",code); }catch(e){}
+  const cloud=!!FIREBASE_CONFIG.databaseURL; $("#banner").hidden=cloud;
+  try{ store=cloud?await firebaseStore(code):localStore(code); }catch(e){ status("couldn\u2019t connect"); note("bad","<h2>Couldn\u2019t connect</h2><div class='m'>"+esc(e.message||e)+"</div>"); $("#app").hidden=false; return; }
+  $("#app").hidden=false; $("#nav").hidden=false;
+  store.onConn(ok=>status(store.shared?(ok?"live":"offline \u2013 reconnecting"):"this device only"));
+  const err=()=>{ status("no access \u2013 check database rules"); };
+  store.sub("roster",v=>{ ROSTER=v; buildR(); render(); },err);
+  store.sub("checkins",v=>{ CHECKS=v; render(); },err);
+  addEventListener("hashchange",()=>location.reload());
+})();
+</script>
+</body></html>
