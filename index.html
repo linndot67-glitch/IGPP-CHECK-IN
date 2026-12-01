@@ -98,7 +98,8 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
         <label class="k" style="margin-bottom:10px"><input type="checkbox" class="keepE"> Keep email addresses (off by default)</label>
         <label class="btn p" style="display:block">Choose CSV file<input type="file" class="upl" accept=".csv,text/csv" hidden></label>
       </div>
-      <input type="search" id="qa" placeholder="Search name or company to check in" autocomplete="off">
+      <div class="chips" id="amode" style="margin-top:0"></div>
+      <input type="search" id="qa" placeholder="Search name or company" autocomplete="off">
       <div class="chips" id="catchips"></div>
       <div id="atitle" class="hint"></div>
       <div id="alist"></div>
@@ -228,7 +229,7 @@ function buildPeople(rows,keepE){
   const hd=rows[0].map(h=>h.trim().toLowerCase().replace(/[\s_-]+/g," ")), ix=names=>hd.findIndex(h=>names.includes(h));
   const iN=ix(["attendee name","name","full name","delegate","delegate name"]), iF=ix(["first name","firstname","first"]), iL=ix(["last name","lastname","surname","last"]),
     iC=ix(["company","organisation","organization","org"]), iT=ix(["attendee job title","job title","title","role","position"]),
-    iE=ix(["attendee email","email","email address"]), iG=ix(["category","type","ticket type","attendee type"]);
+    iE=ix(["attendee email","email","email address"]), iG=ix(["category","type","ticket type","attendee type"]), iK=ix(["checked in at","check in time","checked in"]);
   if(iN<0&&iF<0) throw new Error("I couldn\u2019t find a name column. Use a header like attendee_name, or First name and Last name.");
   const junk=v=>/^['"\-\u2013\u2014.,\s]*$/.test(v)||/^tbc$/i.test(v)?"":v;
   const seen={}, out=[]; let dups=0, blank=0;
@@ -238,7 +239,7 @@ function buildPeople(rows,keepE){
     const c=g(iC), k=(n+"|"+c).toLowerCase(); if(seen[k]){ dups++; return; } seen[k]=1;
     const cat=g(iG).toLowerCase();
     out.push({id:"r"+hash(k), n:n.slice(0,120), c:c.slice(0,160), t:junk(g(iT)).slice(0,160), e:keepE?g(iE).slice(0,160):"",
-      g:/sponsor|exhib/.test(cat)?"Sponsor/Exhibitor":/speak/.test(cat)?"Speaker":"Delegate"});
+      g:/sponsor|exhib/.test(cat)?"Sponsor/Exhibitor":/speak/.test(cat)?"Speaker":"Delegate", k:(()=>{const v=g(iK); const d=new Date(v); return v&&!isNaN(d)?d.toISOString():""})()});
   });
   out.dups=dups; out.blank=blank; return out;
 }
@@ -275,8 +276,9 @@ async function loadFile(file,keepE){
     let o=R.reduce((m,r)=>Math.max(m,r.o),-1)+1; const obj={};
     fresh.forEach(p=>{ obj[p.id]={n:p.n,c:p.c,t:p.t,e:p.e,g:p.g,o:o++}; });
     if(fresh.length) await store.merge("roster",obj);
+    const arr={}; ppl.forEach(p=>{ if(p.k&&!CHECKS[p.id]) arr[p.id]={t:p.k,how:"imported"}; }); const na=Object.keys(arr).length; if(na) await store.merge("checkins",arr);
     note("ok","<h2>"+ppl.length+" people in that file</h2><div class='m'>"+fresh.length+" added"+(ppl.length-fresh.length?", "+(ppl.length-fresh.length)+" already on the list":"")+". "+
-      (ppl.dups?ppl.dups+" duplicate row(s) merged. ":"")+(ppl.blank?ppl.blank+" row(s) had no attendee name and were skipped (usually unnamed tickets in group bookings). ":"")+"Existing check-ins were kept.</div>");
+      (ppl.dups?ppl.dups+" duplicate row(s) merged. ":"")+(ppl.blank?ppl.blank+" row(s) had no attendee name and were skipped (usually unnamed tickets in group bookings). ":"")+(na?na+" arrival(s) imported as checked in. ":"")+"Existing check-ins were kept.</div>");
   }catch(e){ note("bad","<h2>Couldn\u2019t load that file</h2><div class='m'>"+esc(e.message||e)+"</div>"); }
 }
 async function addPerson(checkInToo){
@@ -312,6 +314,7 @@ function rowHTML(r,act){
 }
 const CAP=200;
 function cap(list,render){ return list.slice(0,CAP).map(render).join("")+(list.length>CAP?'<p class="hint">Showing the first '+CAP+" of "+list.length+". Search to narrow down.</p>":""); }
+let am="find";
 function render(){
   if(!store) return;
   const total=R.length, got=R.filter(inn).length;
@@ -323,9 +326,12 @@ function render(){
   $("#catchips").innerHTML=keys.length>2?keys.map(k=>'<button data-g="'+k+'"'+(k===cf?' class="on"':"")+">"+(k==="all"?"All":esc((CATS.find(c=>c[0]===k)||[])[1]))+"</button>").join(""):"";
   const q=$("#qa").value.trim().toLowerCase(), pool=R.filter(r=>cf==="all"||catOf(r)===cf);
   let list;
-  if(q){ list=pool.filter(r=>(r.n+" "+r.c).toLowerCase().includes(q)); $("#atitle").textContent=list.length+" match"+(list.length===1?"":"es"); }
-  else { list=pool.filter(inn).sort((a,b)=>CHECKS[b.id].t.localeCompare(CHECKS[a.id].t)); $("#atitle").textContent=total?"Checked in ("+list.length+") \u2013 type a name above to check someone in":""; }
-  $("#alist").innerHTML=cap(list,r=>rowHTML(r,true))||(total?'<p class="hint">'+(q?"No matches.":"Nobody checked in yet.")+"</p>":"");
+  $("#amode").innerHTML='<button data-am="find"'+(am==="find"?' class="on"':"")+'>Check someone in</button><button data-am="in"'+(am==="in"?' class="on"':"")+'>Checked in ('+got+')</button>';
+  $("#qa").placeholder=am==="in"?"Search checked-in people":"Type a name or company to check in";
+  if(am==="in"){ list=pool.filter(inn).filter(r=>!q||(r.n+" "+r.c).toLowerCase().includes(q)).sort((a,b)=>CHECKS[b.id].t.localeCompare(CHECKS[a.id].t)); $("#atitle").textContent=total?"Checked in: "+list.length+(q?" match"+(list.length===1?"":"es"):" (latest first)"):""; }
+  else if(q){ list=pool.filter(r=>(r.n+" "+r.c).toLowerCase().includes(q)); $("#atitle").textContent=list.length+" match"+(list.length===1?"":"es"); }
+  else { list=[]; $("#atitle").textContent=total?"Type a name above to check someone in":""; }
+  $("#alist").innerHTML=cap(list,r=>rowHTML(r,true))||(total?(am==="in"?'<p class="hint">'+(q?"No matches.":"Nobody checked in yet.")+"</p>":q?'<p class="hint">No matches.</p>':""):"");
   /* Registered */
   const cos=new Set(R.map(r=>r.c.trim().toLowerCase()).filter(Boolean)).size;
   setNum($("#n-reg"),total); setNum($("#n-in"),got); setNum($("#n-out"),total-got); setNum($("#n-co"),cos);
@@ -353,6 +359,7 @@ document.addEventListener("click",async e=>{
   if(b.dataset.k) return checkIn(b.dataset.k);
   if(b.dataset.u) return undo(b.dataset.u);
   if(b.dataset.g){ cf=b.dataset.g; return render(); }
+  if(b.dataset.am){ am=b.dataset.am; return render(); }
   if(b.dataset.exp){ const nm={att:"attendees",reg:"registered",spon:"sponsors"}[b.dataset.exp]; return saveCSV(nm+"-"+new Date().toISOString().slice(0,10)+".csv",exportRows(b.dataset.exp)); }
   if(b.id==="copyLink"){ try{ await navigator.clipboard.writeText(location.href); b.textContent="Copied"; }catch(err){ prompt("Copy this link:",location.href); } setTimeout(()=>b.textContent="Copy share link",1800); }
   if(b.id==="wipe"){ if(prompt("This erases the list and all check-ins for everyone. Type DELETE to confirm.")==="DELETE"){ await store.wipe(); note("ok","<h2>Event data deleted</h2><div class='m'>The list and check-ins have been erased.</div>"); } }
