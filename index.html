@@ -291,10 +291,11 @@ async function loadFile(file,keepE){
     const have=new Set(R.map(r=>r.id)), fresh=ppl.filter(p=>!have.has(p.id));
     let o=R.reduce((m,r)=>Math.max(m,r.o),-1)+1; const obj={};
     fresh.forEach(p=>{ obj[p.id]={n:p.n,c:p.c,t:p.t,e:p.e,g:p.g,o:o++}; });
-    if(fresh.length) await saving(store.merge("roster",obj));
+    let filled=0; if(keepE) ppl.forEach(p=>{ const r=R.find(x=>x.id===p.id); if(r&&!r.e&&p.e){ obj[r.id]={n:r.n,c:r.c,t:r.t||p.t,e:p.e,g:r.g,o:r.o}; filled++; } });
+    if(Object.keys(obj).length) await saving(store.merge("roster",obj));
     const arr={}; ppl.forEach(p=>{ if(p.k&&!CHECKS[p.id]) arr[p.id]={t:p.k,how:"imported"}; }); const na=Object.keys(arr).length; if(na) await saving(store.merge("checkins",arr));
     note("ok","<h2>"+ppl.length+" people in that file</h2><div class='m'>"+fresh.length+" added"+(ppl.length-fresh.length?", "+(ppl.length-fresh.length)+" already on the list":"")+". "+
-      (ppl.dups?ppl.dups+" duplicate row(s) merged. ":"")+(ppl.blank?ppl.blank+" row(s) had no attendee name and were skipped (usually unnamed tickets in group bookings). ":"")+(na?na+" arrival(s) imported as checked in. ":"")+"Existing check-ins were kept.</div>");
+      (ppl.dups?ppl.dups+" duplicate row(s) merged. ":"")+(ppl.blank?ppl.blank+" row(s) had no attendee name and were skipped (usually unnamed tickets in group bookings). ":"")+(filled?filled+" email(s) added to people already on the list. ":"")+(na?na+" arrival(s) imported as checked in. ":"")+"Existing check-ins were kept.</div>");
   }catch(e){ note("bad","<h2>Couldn\u2019t load that file</h2><div class='m'>"+esc(e.message||e)+"</div>"); }
 }
 async function addPerson(checkInToo){
