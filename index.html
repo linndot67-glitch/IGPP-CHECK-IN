@@ -58,7 +58,7 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
 =====================================================================
 -->
 <header>
-  <div class="top"><h1>Event Check-in<small id="tot"></small></h1><span id="sync">connecting…</span></div>
+  <div class="top"><h1>Event Check-in<small id="tot"></small></h1><span id="sync">connecting…</span><button id="signout" class="btn" style="margin-left:8px;padding:4px 10px" hidden>Sign out</button></div>
   <nav id="nav" hidden>
     <button data-t="att" class="on">Attendees</button>
     <button data-t="reg">Registered</button>
@@ -68,6 +68,17 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
 
 <main>
   <div id="banner" class="card warn" hidden><h2>Not connected to a shared database</h2><div class="m">This copy works on this device only. Add your Firebase details at the top of the script in index.html to share one live list.</div></div>
+
+  <div id="login" class="card" hidden>
+    <h2>Sign in</h2>
+    <div class="m" style="margin-bottom:12px">This check-in list is private. Sign in with the email and password you were given.</div>
+    <form id="loginf" autocomplete="on">
+      <input id="lem" type="email" placeholder="Email" autocomplete="username" required style="width:100%;margin-bottom:8px">
+      <input id="lpw" type="password" placeholder="Password" autocomplete="current-password" required style="width:100%;margin-bottom:8px">
+      <button class="btn p" type="submit" id="lbtn" style="width:100%">Sign in</button>
+      <div id="lerr" class="m" style="color:#c0392b;margin-top:8px" hidden></div>
+    </form>
+  </div>
 
   <div id="gate" class="card" hidden>
     <h2>Start an event</h2>
@@ -180,11 +191,18 @@ function localStore(code){
     async wipe(){ localStorage.removeItem(key); notify(); }
   };
 }
+let FBAPP=null, AUTH=null, AUTHMOD=null;
+const FBBASE="https://www.gstatic.com/firebasejs/"+FB_VER+"/";
+async function initAuth(){
+  const {initializeApp}=await import(FBBASE+"firebase-app.js");
+  AUTHMOD=await import(FBBASE+"firebase-auth.js");
+  FBAPP=initializeApp(FIREBASE_CONFIG); AUTH=AUTHMOD.getAuth(FBAPP);
+  await AUTH.authStateReady();
+  return AUTH.currentUser;
+}
 async function firebaseStore(code){
-  const base="https://www.gstatic.com/firebasejs/"+FB_VER+"/";
-  const {initializeApp}=await import(base+"firebase-app.js");
-  const {getDatabase,ref,onValue,set,update,remove}=await import(base+"firebase-database.js");
-  const db=getDatabase(initializeApp(FIREBASE_CONFIG)), root="events/"+code+"/";
+  const {getDatabase,ref,onValue,set,update,remove}=await import(FBBASE+"firebase-database.js");
+  const db=getDatabase(FBAPP), root="events/"+code+"/";
   return {
     shared:true,
     sub(path,cb,err){ onValue(ref(db,root+path),s=>cb(s.val()||{}),e=>err&&err(e)); },
@@ -347,6 +365,20 @@ $("#addf").addEventListener("submit",e=>{ e.preventDefault(); addPerson(e.submit
 
 /* ---------- start ---------- */
 (async()=>{
+  if(FIREBASE_CONFIG.databaseURL){
+    let user=null;
+    try{ user=await initAuth(); }catch(e){ $("#sync").textContent="couldn\u2019t connect"; $("#login").hidden=false; $("#lerr").hidden=false; $("#lerr").textContent="Couldn\u2019t load sign-in: "+(e.message||e); return; }
+    if(!user){
+      $("#sync").textContent=""; $("#login").hidden=false;
+      $("#loginf").addEventListener("submit",async ev=>{
+        ev.preventDefault(); $("#lerr").hidden=true; $("#lbtn").disabled=true;
+        try{ await AUTHMOD.signInWithEmailAndPassword(AUTH,$("#lem").value.trim(),$("#lpw").value); location.reload(); }
+        catch(e){ const c=e.code||""; $("#lerr").textContent=/invalid|wrong|user-not-found|credential/.test(c)?"Wrong email or password.":/too-many/.test(c)?"Too many attempts. Wait a few minutes and try again.":/operation-not-allowed|configuration/.test(c)?"Sign-in isn\u2019t switched on yet in Firebase.":"Couldn\u2019t sign in ("+c+")."; $("#lerr").hidden=false; $("#lbtn").disabled=false; }
+      });
+      return;
+    }
+    $("#signout").hidden=false; $("#signout").addEventListener("click",async()=>{ await AUTHMOD.signOut(AUTH); location.reload(); });
+  }
   const m=location.hash.match(/e=([a-z0-9]{16,64})/i); code=m?m[1]:"";
   if(!code){ $("#gate").hidden=false; $("#sync").textContent=""; try{ if(localStorage.getItem("checkin_last")) $("#lastEv").hidden=false; }catch(e){} return; }
   try{ localStorage.setItem("checkin_last",code); }catch(e){}
