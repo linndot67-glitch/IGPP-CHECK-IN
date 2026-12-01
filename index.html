@@ -60,8 +60,8 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
 <header>
   <div class="top"><h1>Event Check-in<small id="tot"></small></h1><span id="sync">connecting…</span><button id="signout" class="btn" style="margin-left:8px;padding:4px 10px" hidden>Sign out</button></div>
   <nav id="nav" hidden>
-    <button data-t="att" class="on">Attendees</button>
-    <button data-t="reg">Registered</button>
+    <button data-t="reg">Upload</button>
+    <button data-t="att" class="on">Check-in</button>
     <button data-t="spon">Sponsors</button>
   </nav>
 </header>
@@ -93,10 +93,9 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
     <!-- Attendees -->
     <section id="p-att">
       <div class="card" id="setup" hidden>
-        <h2>Upload the attendee list</h2>
-        <div class="m" style="margin-bottom:10px">CSV with a name column (attendee_name, or First name + Last name). Company, job title and category/ticket type are optional.</div>
-        <label class="k" style="margin-bottom:10px"><input type="checkbox" class="keepE"> Keep email addresses (off by default)</label>
-        <label class="btn p" style="display:block">Choose CSV file<input type="file" class="upl" accept=".csv,text/csv" hidden></label>
+        <h2>No list yet</h2>
+        <div class="m" style="margin-bottom:10px">Upload your attendee CSV on the Upload tab first.</div>
+        <button class="btn p" data-t="reg" style="width:100%">Go to Upload</button>
       </div>
       <div class="chips" id="amode" style="margin-top:0"></div>
       <input type="search" id="qa" placeholder="Search name or company" autocomplete="off">
@@ -116,14 +115,17 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
       </div>
       <div class="card"><div class="l" style="font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.4px">By category</div><div id="cats"></div></div>
       <div class="acts"><button class="btn p" data-exp="reg">Export registered CSV</button><button class="btn" id="copyLink">Copy share link</button></div>
-      <input type="search" id="qr" placeholder="Filter the registered list" autocomplete="off" style="margin-top:6px">
-      <div id="rlist"></div>
-      <details><summary>Manage list</summary>
+      <div>
         <div class="card">
-          <h2>Upload more attendees</h2>
-          <div class="m" style="margin-bottom:8px">Adds anyone not already on the list. It never removes people or check-ins.</div>
+          <h2>1. Upload your attendee list</h2>
+          <div class="m" style="margin-bottom:8px">CSV with all the info (name, company, job title, email, category). Adds anyone not already on the list. It never removes people or check-ins.</div>
           <label class="k" style="margin-bottom:10px"><input type="checkbox" class="keepE"> Keep email addresses</label>
           <label class="btn" style="display:block">Choose CSV file<input type="file" class="upl" accept=".csv,text/csv" hidden></label>
+        </div>
+        <div class="card">
+          <h2>2. Import people who have already checked in</h2>
+          <div class="m" style="margin-bottom:8px">CSV with a name column (company helps with matching). A "Checked In At" column is used if present, otherwise they are marked as arriving now. Only people already on the list are marked.</div>
+          <label class="btn" style="display:block">Choose checked-in CSV<input type="file" id="arrf" accept=".csv,text/csv" hidden></label>
         </div>
         <div class="card">
           <h2>Add one person</h2>
@@ -139,7 +141,7 @@ label.k{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
           <div class="m" style="margin-bottom:8px">Erases the list and all check-ins for everyone using this link. Export first.</div>
           <button class="btn d" id="wipe">Delete all event data</button>
         </div>
-      </details>
+      </div>
     </section>
 
     <!-- Sponsors -->
@@ -268,6 +270,19 @@ function note(cls,html){ const e=$("#msg"); e.className="card "+cls; e.hidden=fa
 /* ---------- actions ---------- */
 async function checkIn(id){ try{ await store.set("checkins",id,{t:new Date().toISOString(),how:"manual"}); }catch(e){ status("save failed \u2013 try again"); } }
 async function undo(id){ try{ await store.remove("checkins",id); }catch(e){ status("save failed \u2013 try again"); } }
+async function importArrivals(file){
+  try{
+    const rows=parseCSV(await file.text()); if(!rows.length) throw new Error("That file looks empty.");
+    const ppl=buildPeople(rows,false); if(!ppl.length) throw new Error("No people found in that file.");
+    const byId=new Map(R.map(r=>[r.id,r])), byName={}; R.forEach(r=>{ (byName[r.n.toLowerCase()]=byName[r.n.toLowerCase()]||[]).push(r); });
+    const arr={}, miss=[]; let already=0; const now=new Date().toISOString();
+    ppl.forEach(p=>{ let r=byId.get(p.id); if(!r){ const l=byName[p.n.toLowerCase()]; if(l&&l.length===1) r=l[0]; }
+      if(!r){ miss.push(p.n); return; }
+      if(CHECKS[r.id]){ already++; return; } arr[r.id]={t:p.k||now,how:"imported"}; });
+    const n=Object.keys(arr).length; if(n) await store.merge("checkins",arr);
+    note(miss.length?"warn":"ok","<h2>"+n+" marked as checked in</h2><div class='m'>"+(already?already+" were already checked in. ":"")+(miss.length?miss.length+" not found on the list (upload the full list first): "+esc(miss.slice(0,15).join(", "))+(miss.length>15?"\u2026":"")+".":"All matched.")+"</div>");
+  }catch(e){ note("bad","<h2>Couldn\u2019t import that file</h2><div class='m'>"+esc(e.message||e)+"</div>"); }
+}
 async function loadFile(file,keepE){
   try{
     const rows=parseCSV(await file.text()); if(!rows.length) throw new Error("That file looks empty.");
@@ -341,8 +356,6 @@ function render(){
     box.innerHTML=present.map(c=>'<div class="cat" data-c="'+c[0]+'"><div class="l"><span>'+esc(c[1])+'</span><span><b class="num" data-v="0">0</b> / <span class="tot"></span></span></div><div class="bar"><i></i></div></div>').join("")||'<p class="hint">No list yet.</p>'; }
   present.forEach(c=>{ const el=box.querySelector('[data-c="'+c[0]+'"]'), all=R.filter(r=>catOf(r)===c[0]), n=all.filter(inn).length;
     setNum(el.querySelector(".num"),n); el.querySelector(".tot").textContent=all.length; el.querySelector(".bar i").style.width=(100*n/all.length)+"%"; });
-  const rq=$("#qr").value.trim().toLowerCase();
-  $("#rlist").innerHTML=cap(R.filter(r=>!rq||(r.n+" "+r.c).toLowerCase().includes(rq)),r=>rowHTML(r,false));
   /* Sponsors */
   const sp=R.filter(r=>catOf(r)==="Sponsor/Exhibitor"), spIn=sp.filter(inn).length;
   setNum($("#s-reg"),sp.length); setNum($("#s-in"),spIn); $("#s-of").textContent=sp.length?"of "+sp.length:"";
@@ -366,8 +379,9 @@ document.addEventListener("click",async e=>{
   if(b.id==="newEv"){ const a=new Uint8Array(18); crypto.getRandomValues(a); location.hash="e="+Array.from(a,x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join(""); location.reload(); }
   if(b.id==="lastEv"){ try{ location.hash="e="+localStorage.getItem("checkin_last"); location.reload(); }catch(err){} }
 });
+$("#arrf").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.value=""; if(f) importArrivals(f); });
 $$(".upl").forEach(i=>i.addEventListener("change",e=>{ const f=e.target.files[0]; const keep=e.target.closest(".card").querySelector(".keepE").checked; e.target.value=""; if(f) loadFile(f,keep); }));
-$("#qa").addEventListener("input",render); $("#qr").addEventListener("input",render);
+$("#qa").addEventListener("input",render); 
 $("#addf").addEventListener("submit",e=>{ e.preventDefault(); addPerson(e.submitter&&e.submitter.dataset.in==="1"); });
 
 /* ---------- start ---------- */
@@ -394,7 +408,8 @@ $("#addf").addEventListener("submit",e=>{ e.preventDefault(); addPerson(e.submit
   $("#app").hidden=false; $("#nav").hidden=false;
   store.onConn(ok=>status(store.shared?(ok?"live":"offline \u2013 reconnecting"):"this device only"));
   const err=()=>{ status("no access \u2013 check database rules"); };
-  store.sub("roster",v=>{ ROSTER=v; buildR(); render(); },err);
+  let first=true;
+  store.sub("roster",v=>{ ROSTER=v; buildR(); if(first){ first=false; showTab(R.length?"att":"reg"); } render(); },err);
   store.sub("checkins",v=>{ CHECKS=v; render(); },err);
   addEventListener("hashchange",()=>location.reload());
 })();
